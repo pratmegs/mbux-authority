@@ -1,0 +1,11 @@
+[project]
+name = "mbux-authority"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
+    "streamlit>=1.68.0",
+]
