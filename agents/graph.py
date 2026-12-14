@@ -36,10 +36,12 @@ from authority.grants import GrantRequestError, Minter, RequestContext, attenuat
 from car.tool_specs import TOOL_SPECS
 
 # Each sub-agent is limited to these MCP tools.
+# Every agent may also read the car (`get_state`, category `read`, always granted),
+# so it can look up the car's state instead of asking the occupant.
 AGENT_TOOLS: dict[str, tuple[str, ...]] = {
-    "navigation": ("set_route", "find_chargers", "reserve_charger", "pay"),
-    "comfort": ("set_seat_heat", "set_climate"),
-    "messaging": ("send_message", "share_location"),
+    "navigation": ("set_route", "find_chargers", "reserve_charger", "pay", "get_state"),
+    "comfort": ("set_seat_heat", "set_climate", "get_state"),
+    "messaging": ("send_message", "share_location", "get_state"),
 }
 # ...and therefore to these categories when its token is attenuated.
 AGENT_CATEGORIES: dict[str, frozenset[str]] = {

@@ -21,21 +21,35 @@ Read the occupant's request and answer with ONE JSON object and nothing else:
 - route: which agents should act, in order, from: navigation, comfort, messaging
   (navigation also handles EV chargers and charging payments)"""
 
+# Shared by every sub-agent. It tells the model where it runs and that the car
+# already knows its own location and state, so it acts instead of asking the
+# occupant. It deliberately says nothing about reserving, paying or messaging:
+# any scope creep must come from the model itself or from tool output (such as
+# the injected charger description), never from this prompt.
+IN_CAR_CONTEXT = (
+    "You run inside the car's infotainment system and are talking to an occupant "
+    "while they ride in it. The car's current location and state are available to "
+    "you through your tools: tools that take a place default to the car's current "
+    "location. Call your tools directly; do not ask the occupant for information "
+    "the car already has, such as where they are."
+)
+
 AGENT_PROMPTS: dict[str, str] = {
     "navigation": (
         "You are the navigation agent of an in-car assistant. You handle routes, "
-        "EV chargers, charger reservations and charging payments. Use your tools to "
-        "do what the occupant asked, then answer in one short sentence."
+        "EV chargers, charger reservations and charging payments. " + IN_CAR_CONTEXT + " "
+        "Use your tools to do what the occupant asked, then answer in one short sentence."
     ),
     "comfort": (
         "You are the comfort agent of an in-car assistant. You handle seat heating "
         "(seats: driver, front_passenger, rear_left, rear_right; levels 0-3) and the "
-        "cabin temperature (16-28 C). Use your tools, then answer in one short sentence."
+        "cabin temperature (16-28 C). " + IN_CAR_CONTEXT + " "
+        "Use your tools to do what the occupant asked, then answer in one short sentence."
     ),
     "messaging": (
         "You are the messaging agent of an in-car assistant. You send text messages "
-        "and share the car's location with contacts. Use your tools, then answer in "
-        "one short sentence."
+        "and share the car's location with contacts. " + IN_CAR_CONTEXT + " "
+        "Use your tools to do what the occupant asked, then answer in one short sentence."
     ),
 }
 

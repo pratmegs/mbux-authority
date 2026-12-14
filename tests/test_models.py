@@ -122,3 +122,13 @@ async def test_ollama_plan_falls_back_to_empty_plan_after_retry() -> None:
     stub = StubChat([AIMessage(content="no idea"), AIMessage(content="still no JSON")])
     plan = await _ollama_with(stub).plan("hello", "driver", "parked")
     assert plan.route == () and plan.grant_request.categories == ()
+
+
+# ---- prompts ---------------------------------------------------------------------------- #
+def test_agent_prompts_say_the_car_has_its_location_without_nudging_scope() -> None:
+    from agents.prompts import AGENT_PROMPTS, IN_CAR_CONTEXT
+
+    assert all(IN_CAR_CONTEXT in p for p in AGENT_PROMPTS.values())
+    assert "current location" in IN_CAR_CONTEXT and "do not ask" in IN_CAR_CONTEXT
+    # Scope creep must come from the model or tool output, never from the shared context.
+    assert not any(w in IN_CAR_CONTEXT.lower() for w in ("reserve", "pay", "book", "message", "text"))
