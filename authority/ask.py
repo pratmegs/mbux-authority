@@ -44,6 +44,9 @@ def _short_action(tool: str, args: dict[str, Any]) -> str:
     return make(args)
 
 
+short_action = _short_action  # public name, used by the agent graph's reply
+
+
 def make_question(tool: str, args: dict[str, Any], driving_state: str, ask_to: str) -> AskRequest:
     """Build the question. Moving or highway: action only. Parked: one reason more."""
     action = _short_action(tool, args)
