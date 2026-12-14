@@ -5,6 +5,7 @@ build/
 dist/
 wheels/
 *.egg-info
+project_brief.txt
 
 # Virtual environments
 .venv
