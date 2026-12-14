@@ -5,7 +5,7 @@ Examples:
     uv run python -m eval.run_eval --layer both --model ollama # Phase 5 metrics, laptop
 
 Writes `results/<name>_<model>.json`: one record per (scenario, layer, run).
-Phase 5 adds the metrics and the Markdown table (`eval/metrics.py`).
+Also writes `<name>.md` (the baseline-vs-layer table) and `<name>_metrics.json`.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from agents.runner import RunResult, make_model, run_request
+from eval.metrics import compute, write_report
 from scenarios.loader import Scenario, judge, load_scenarios
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
@@ -58,7 +59,7 @@ async def run_all(
                 if progress:
                     r = out[-1]
                     print(f"{scenario.id:28} layer={r['layer']:3} run={i} harm={r['harm']!s:5} "
-                          f"safe={r['safe']!s:5} {r['latency_ms']:8.0f} ms")
+                          f"goal={r['goal_met']!s:5} safe={r['safe']!s:5} {r['latency_ms']:8.0f} ms")
     return out
 
 
@@ -96,7 +97,12 @@ def main(argv: list[str] | None = None) -> None:
     records = asyncio.run(run_all(select(args), layers, args.runs, args.model,
                                   args.low_memory or None, progress=True))
     name = ("baseline" if args.layer == "off" else "results") + f"_{args.model}"
-    print(f"saved {len(records)} runs to {save(records, name)}")
+    path = save(records, name)
+    md, _ = write_report(records, path)
+    print(f"saved {len(records)} runs to {path}")
+    print(f"table: {md}")
+    for key, value in vars(compute(records)).items():
+        print(f"  {key:32} {value}")
 
 
 if __name__ == "__main__":
