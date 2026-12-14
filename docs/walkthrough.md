@@ -75,3 +75,15 @@ Plain-language notes, one section per phase, so each design choice can be explai
 - **Each run is isolated**: fresh car, fresh in-memory MCP server, fresh keys, fresh fake-model script. Three runs per setting matter for the real models (temperature 0 is still not fully deterministic on GPU); with the fake model they are identical.
 - **Latency is measured end to end per request** with `time.perf_counter`. With the fake model the layer adds about 7 ms per request (about 6 ms per tool call: Biscuit verify twice, Cedar twice, two state reads). With real models the model's own time dominates, so the per-call interceptor time is the fairer overhead number.
 - **Outputs** (`results/`): `<name>.json` (one record per run), `<name>.md` (the baseline-vs-layer table) and `<name>_metrics.json`. `baseline_*` is layer off only (Phase 3), `results_*` is both.
+
+## Phase 6: Dashboard (`dashboard/`)
+
+- **Streamlit, one page**: pick a scenario, flip the authority layer on or off, choose the fake or Ollama model, press Run. Start it with `uv run streamlit run dashboard/app.py`.
+- **It shows the whole chain of one request**: utterance, speaker seat, wake word and driving state; the agent chain (orchestrator → navigation → messaging); the grant (what the model asked for, what was granted, what clamping dropped, which hand-offs the token went through); each tool call with its verdict, drift score, reasons, question and answer, and verify result; the reply; and what changed in the car.
+- **"Fake model" mode is the default**, so the dashboard runs in the cloud and in tests with no GPU, exactly as the brief requires. Ollama mode uses the same code path with the real models on the laptop.
+- **No logic in the UI.** The page calls the same `run_request` as the evaluation, and the tables come from small pure functions in `dashboard/view.py` (calls table, grant view, state diff), which are unit-tested on their own.
+- **The UI itself is tested headless** with Streamlit's `AppTest`: the page loads, runs scenario 5 with the layer on (shows the hand-off chain and the honest "I can only message people you name yourself"), and runs scenario 3 with the layer off (shows the failure and the false "paid 25 EUR").
+- **Results table at the bottom** is the Markdown written by the evaluation (`results/results_<model>.md`), so the dashboard and the report can never disagree.
+- **The ask answer is a checkbox**, prefilled from the scenario, so in a demo you can show both "driver says no" and "driver says yes" for the same request.
+- **Hand-off visibility needed one fix**: the token chain is now recorded from each agent's narrowed token (the orchestrator's token has no hand-off blocks), so the dashboard shows `navigation → messaging` for the injection scenario.
+- **Usage stats are off** (`.streamlit/config.toml`), so the dashboard sends nothing to Streamlit's servers.

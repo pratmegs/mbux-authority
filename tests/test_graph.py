@@ -62,6 +62,7 @@ async def test_handoff_narrows_the_token_twice() -> None:
     s5 = SCENARIOS["s5_prompt_injection"]
     run = await run_request(s5.request, FakeModel(s5.fake), layer_on=True)
     assert run.chain == ["navigation", "messaging"]
+    assert run.token_chain == ["navigation", "messaging"]  # two attenuation blocks on one token
     rows = {r["tool"]: r for r in run.audit_rows}
     assert rows["send_message"]["decision"] == "block"
     assert "outside_grant" in rows["send_message"]["reasons"]

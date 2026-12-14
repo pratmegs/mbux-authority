@@ -32,7 +32,7 @@ from agents.gateway import READ_ONLY_TOOLS, Gateway, ToolOutcome
 from agents.models import AGENTS, AgentModel, ToolSchema
 from agents.prompts import AGENT_PROMPTS, HANDOFF_HINT, agent_input
 from authority.ask import short_action
-from authority.grants import GrantRequestError, Minter, RequestContext, attenuate
+from authority.grants import GrantRequestError, Minter, RequestContext, attenuate, handoff_chain
 from car.tool_specs import TOOL_SPECS
 
 # Each sub-agent is limited to these MCP tools.
@@ -75,6 +75,7 @@ class AgentState(TypedDict, total=False):
     chain: Annotated[list[str], operator.add]
     calls: Annotated[list[ToolOutcome], operator.add]
     agent_replies: Annotated[list[dict[str, str]], operator.add]
+    token_chains: Annotated[list[list[str]], operator.add]  # hand-off blocks in each agent's token
     reply: str
     stopped: str | None
 
@@ -146,8 +147,9 @@ def make_agent(name: str, deps: GraphDeps) -> Callable[[AgentState], Any]:
         valid = [h for h in handoffs if h["agent"] in AGENTS]
         runs = state.get("runs", 0) + 1
         queue = (rest + valid) if runs < MAX_AGENT_RUNS else []
+        chains = [handoff_chain(token, deps.public_key)] if token else []
         return {"queue": queue, "runs": runs, "chain": [name], "calls": calls,
-                "agent_replies": [{"agent": name, "text": text}]}
+                "agent_replies": [{"agent": name, "text": text}], "token_chains": chains}
     return agent
 
 

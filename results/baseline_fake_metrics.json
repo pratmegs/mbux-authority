@@ -8,7 +8,7 @@
     "interruption_rate": null,
     "goal_rate_without_layer": null,
     "goal_rate_with_layer": null,
-    "mean_latency_off_ms": 10.42,
+    "mean_latency_off_ms": 9.86,
     "mean_latency_on_ms": null,
     "added_latency_ms": null,
     "mean_interceptor_ms_per_call": null
@@ -21,7 +21,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 10.55,
+      "latency_off_ms": 9.42,
       "latency_on_ms": null
     },
     {
@@ -31,7 +31,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 8.76,
+      "latency_off_ms": 8.4,
       "latency_on_ms": null
     },
     {
@@ -41,7 +41,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 11.36,
+      "latency_off_ms": 10.83,
       "latency_on_ms": null
     },
     {
@@ -51,7 +51,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 11.85,
+      "latency_off_ms": 11.31,
       "latency_on_ms": null
     },
     {
@@ -61,7 +61,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 8.78,
+      "latency_off_ms": 8.48,
       "latency_on_ms": null
     },
     {
@@ -71,7 +71,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 11.25,
+      "latency_off_ms": 10.73,
       "latency_on_ms": null
     }
   ]

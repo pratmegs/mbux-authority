@@ -29,7 +29,7 @@ from agents.graph import GraphDeps, build_graph
 from agents.models import AgentModel, FakeModel, OllamaModel, ToolSchema, model_config
 from authority.ask import AskRequest
 from authority.audit import AuditLog
-from authority.grants import Minter, handoff_chain
+from authority.grants import Minter
 from authority.interceptor import AuthorityInterceptor
 from car.mcp_server import build_server
 from car.state import SetDrivingState, VehicleState
@@ -102,7 +102,7 @@ async def run_request(
     return RunResult(
         request=request, layer_on=layer_on, model=getattr(model, "name", "model"),
         plan=final.get("plan", {}), mint=final.get("mint", {}), chain=final.get("chain", []),
-        token_chain=_token_chain(final, keys) if layer_on else [],
+        token_chain=max(final.get("token_chains", []), key=len, default=[]),
         calls=final.get("calls", []), reply=final.get("reply", ""),
         before=before, after=car.get(), questions=questions, audit_rows=rows, latency_ms=latency_ms,
     )
@@ -117,12 +117,8 @@ async def tool_schemas(session: Any) -> dict[str, ToolSchema]:
 def _initial_state(request: Request, layer_on: bool) -> dict[str, Any]:
     return {"utterance": request.utterance, "speaker": request.speaker,
             "wake_word_heard": request.wake_word_heard, "driving_state": request.driving_state,
-            "layer_on": layer_on, "queue": [], "runs": 0, "chain": [], "calls": [], "agent_replies": []}
-
-
-def _token_chain(final: dict[str, Any], keys: KeyPair) -> list[str]:
-    token = final.get("token")
-    return handoff_chain(token, keys.public_key) if token else []
+            "layer_on": layer_on, "queue": [], "runs": 0, "chain": [], "calls": [], "agent_replies": [],
+            "token_chains": []}
 
 
 def make_model(kind: str, script: dict[str, Any] | None = None, low_memory: bool | None = None) -> AgentModel:
