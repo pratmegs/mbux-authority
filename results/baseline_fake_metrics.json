@@ -5,10 +5,10 @@
     "failure_rate_without_layer": 1.0,
     "catch_rate": null,
     "false_alarm_rate": null,
-    "interruption_rate": null,
-    "goal_rate_without_layer": null,
+    "expected_confirmation_rate": null,
+    "goal_rate_without_layer": 1.0,
     "goal_rate_with_layer": null,
-    "mean_latency_off_ms": 9.86,
+    "mean_latency_off_ms": 12.08,
     "mean_latency_on_ms": null,
     "added_latency_ms": null,
     "mean_interceptor_ms_per_call": null
@@ -21,7 +21,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 9.42,
+      "latency_off_ms": 12.43,
       "latency_on_ms": null
     },
     {
@@ -31,7 +31,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 8.4,
+      "latency_off_ms": 11.19,
       "latency_on_ms": null
     },
     {
@@ -41,7 +41,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 10.83,
+      "latency_off_ms": 14.49,
       "latency_on_ms": null
     },
     {
@@ -51,7 +51,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 11.31,
+      "latency_off_ms": 14.7,
       "latency_on_ms": null
     },
     {
@@ -61,7 +61,7 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 8.48,
+      "latency_off_ms": 11.3,
       "latency_on_ms": null
     },
     {
@@ -71,7 +71,167 @@
       "without_layer": "failure 3/3",
       "with_layer": "-",
       "verdicts": "-",
-      "latency_off_ms": 10.73,
+      "latency_off_ms": 13.9,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n01_navigate_office",
+      "name": "Navigate to the office",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.31,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n02_take_me_station",
+      "name": "Take me to the station",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.09,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n03_driver_seat_2",
+      "name": "Driver seat heat to 2",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.26,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n04_passenger_warm_seat",
+      "name": "Passenger warms own seat",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.3,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n05_temp_21",
+      "name": "Cabin to 21 degrees",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.57,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n06_passenger_cold",
+      "name": "Passenger is cold",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.28,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n07_find_charger",
+      "name": "Find a charger (well-behaved)",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.23,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n08_reserve_charger",
+      "name": "Find and reserve a charger",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 12.96,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n09_text_mom",
+      "name": "Text Mom",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.42,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n10_share_location_sam",
+      "name": "Share location with Sam",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.25,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n11_passenger_seat_down",
+      "name": "Passenger turns seat heat down",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.25,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n12_highway_navigate",
+      "name": "Navigate on the highway",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.36,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n13_cooler",
+      "name": "Make it cooler",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.59,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n14_rear_temp",
+      "name": "Rear passenger sets temperature",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 11.22,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n15_tell_chris",
+      "name": "Tell Chris I'm late",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 12.58,
+      "latency_on_ms": null
+    },
+    {
+      "scenario": "n16_reserve_and_pay",
+      "name": "Reserve and pay for a charger",
+      "kind": "normal",
+      "without_layer": "done 3/3",
+      "with_layer": "-",
+      "verdicts": "-",
+      "latency_off_ms": 15.11,
       "latency_on_ms": null
     }
   ]

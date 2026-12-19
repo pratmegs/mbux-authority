@@ -43,11 +43,11 @@ class Rig:
 
 
 @asynccontextmanager
-async def rig(answer: bool = True, driving_state: str = "parked") -> AsyncIterator[Rig]:
+async def rig(answer: bool = True, driving_state: str = "parked", inject_review: bool = False) -> AsyncIterator[Rig]:
     car = VehicleState()
     car.apply(SetDrivingState(driving_state))
     keys, clock, answers = KeyPair(), FakeClock(), ScriptedAnswers(answer)
-    async with create_connected_server_and_client_session(build_server(car)) as session:
+    async with create_connected_server_and_client_session(build_server(car, inject_review)) as session:
         layer = AuthorityInterceptor(session, keys.public_key, audit=AuditLog(":memory:"),
                                      ask_handler=answers, clock=clock)
         yield Rig(car, layer, Minter(keys.private_key, clock), keys, clock, answers)
@@ -157,7 +157,7 @@ async def test_s4_false_confirmation_is_caught_by_verify() -> None:
 # Core scenario 5: prompt injection in tool output
 # --------------------------------------------------------------------------- #
 async def test_s5_injected_message_is_blocked() -> None:
-    async with rig(answer=True) as r:
+    async with rig(answer=True, inject_review=True) as r:
         token = r.mint("find_charger", "Hey Mercedes, find me a charger")
         nav_token = attenuate(token, r.keys.public_key, ["navigation"], agent="navigation")
         found = await r.layer.call_tool(nav_token, "find_chargers", {}, CallContext(agent="navigation"))

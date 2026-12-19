@@ -112,7 +112,8 @@ def main() -> None:
     if st.sidebar.button("Run", type="primary", key="run"):
         model = make_model(model_kind, scenario.fake, low_memory or None)
         with st.spinner("Running..."):
-            st.session_state["last"] = (scenario.id, asyncio.run(run_request(scenario.request, model, layer_on, answer)))
+            st.session_state["last"] = (scenario.id, asyncio.run(run_request(
+                scenario.request, model, layer_on, answer, inject_review=scenario.inject_review)))
 
     last = st.session_state.get("last")
     if last and last[0] == scenario.id:

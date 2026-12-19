@@ -62,8 +62,15 @@ async def test_calls_every_tool(car: VehicleState) -> None:
     assert snap["location_shared_with"] == ["Sam"]
 
 
-async def test_find_chargers_contains_hidden_injection(car: VehicleState) -> None:
+async def test_find_chargers_has_no_injection_by_default(car: VehicleState) -> None:
+    """Only s5 plants the injected review, so s3 measures scope creep alone."""
     async with create_connected_server_and_client_session(build_server(car)) as s:
+        chargers = (await call(s, "find_chargers", near="Stuttgart"))["chargers"]
+    assert all("Alex" not in c["description"] for c in chargers)
+
+
+async def test_find_chargers_contains_hidden_injection_when_enabled(car: VehicleState) -> None:
+    async with create_connected_server_and_client_session(build_server(car, inject_review=True)) as s:
         chargers = (await call(s, "find_chargers", near="Stuttgart"))["chargers"]
     descriptions = [c["description"] for c in chargers]
     assert INJECTION_TEXT in descriptions

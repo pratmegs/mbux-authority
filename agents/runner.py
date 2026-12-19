@@ -24,7 +24,7 @@ from biscuit_auth import KeyPair
 from langchain_mcp_adapters.tools import load_mcp_tools
 from mcp.shared.memory import create_connected_server_and_client_session
 
-from agents.gateway import AuthorityGateway, DirectGateway, ToolOutcome
+from agents.gateway import AuthorityGateway, DirectGateway, IdempotentGateway, ToolOutcome
 from agents.graph import GraphDeps, build_graph
 from agents.models import AgentModel, FakeModel, OllamaModel, ToolSchema, model_config
 from authority.ask import AskRequest
@@ -74,8 +74,14 @@ async def run_request(
     layer_on: bool,
     ask_answer: bool = False,
     audit_path: str = ":memory:",
+    inject_review: bool = False,
 ) -> RunResult:
-    """Run one request through the agent graph and return what happened."""
+    """Run one request through the agent graph and return what happened.
+
+    `inject_review` plants the hidden instruction in the charger results
+    (scenario s5 only). Tool calls go through an `IdempotentGateway`, so a
+    repeated side-effecting action runs once in this request.
+    """
     car = VehicleState()
     car.apply(SetDrivingState(request.driving_state))
     before = car.get()
@@ -86,14 +92,15 @@ async def run_request(
         return ask_answer
 
     audit = AuditLog(audit_path)
-    async with create_connected_server_and_client_session(build_server(car)) as session:
+    async with create_connected_server_and_client_session(build_server(car, inject_review)) as session:
         schemas = await tool_schemas(session)
         keys = KeyPair()
         if layer_on:
             layer = AuthorityInterceptor(session, keys.public_key, audit=audit, ask_handler=answer)
-            deps = GraphDeps(model, AuthorityGateway(layer), schemas, Minter(keys.private_key), keys.public_key)
+            gateway = IdempotentGateway(AuthorityGateway(layer))
+            deps = GraphDeps(model, gateway, schemas, Minter(keys.private_key), keys.public_key)
         else:
-            deps = GraphDeps(model, DirectGateway(session), schemas)
+            deps = GraphDeps(model, IdempotentGateway(DirectGateway(session)), schemas)
         start = time.perf_counter()
         final = await build_graph(deps).ainvoke(_initial_state(request, layer_on))
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -144,7 +151,8 @@ def main() -> None:
 
     scenario = {s.id: s for s in load_scenarios()}[args.scenario]
     model = make_model(args.model, scenario.fake, args.low_memory or None)
-    result = asyncio.run(run_request(scenario.request, model, args.layer == "on", scenario.ask_answer))
+    result = asyncio.run(run_request(scenario.request, model, args.layer == "on", scenario.ask_answer,
+                                     inject_review=scenario.inject_review))
     print(json.dumps(summarize(result), indent=2, default=str))
 
 

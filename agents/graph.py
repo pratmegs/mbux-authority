@@ -13,9 +13,15 @@
   chain of hand-offs can only ever shrink what is allowed.
 * Every tool call goes through a `Gateway` (direct with the layer off, the
   authority interceptor with it on).
-* `respond` writes the final reply. With the layer on, if any call was stopped
-  or failed verification, the reply is built by code from the layer's
-  outcomes, so it never repeats a model's false "done".
+* The graph ends once the plan's route is done. Agents named in the plan may
+  still hand off to agents outside it (that is the drift the evaluation
+  measures), and those run once; an agent reached by a hand-off cannot hand
+  off again, and an agent already waiting in the queue is not queued twice.
+  `MAX_AGENT_RUNS` stays as a safety net.
+* `respond` has the orchestrator model write one final reply from all the
+  results. With the layer on, if any call was stopped or failed
+  verification, the reply is built by code from the layer's outcomes
+  instead, so it never repeats a model's false "done".
 """
 
 from __future__ import annotations
@@ -29,7 +35,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, To
 from langgraph.graph import END, START, StateGraph
 
 from agents.gateway import READ_ONLY_TOOLS, Gateway, ToolOutcome
-from agents.models import AGENTS, AgentModel, ToolSchema
+from agents.models import AGENTS, AgentModel, ReplyContext, ToolSchema
 from agents.prompts import AGENT_PROMPTS, HANDOFF_HINT, agent_input
 from authority.ask import short_action
 from authority.grants import GrantRequestError, Minter, RequestContext, attenuate, handoff_chain
@@ -72,7 +78,7 @@ class AgentState(TypedDict, total=False):
     plan: dict[str, Any]
     mint: dict[str, Any]
     token: str | None
-    queue: list[dict[str, Any]]   # pending agents: {agent, task, token}
+    queue: list[dict[str, Any]]   # pending agents: {agent, task, token, origin: plan | handoff}
     runs: int
     chain: Annotated[list[str], operator.add]
     calls: Annotated[list[ToolOutcome], operator.add]
@@ -114,7 +120,8 @@ def make_orchestrator(deps: GraphDeps) -> Callable[[AgentState], Any]:
             update["mint"] = _mint_summary(minted)
             if minted.token is None:
                 return {**update, "queue": [], "stopped": minted.reason}
-        update["queue"] = [{"agent": a, "task": None, "token": update["token"]} for a in plan.route]
+        update["queue"] = [{"agent": a, "task": None, "token": update["token"], "origin": "plan"}
+                           for a in plan.route]
         return update
     return orchestrator
 
@@ -146,18 +153,21 @@ def make_agent(name: str, deps: GraphDeps) -> Callable[[AgentState], Any]:
                 outcome = await _run_tool(deps, token, name, call.name, call.args, allowed=AGENT_TOOLS[name])
                 calls.append(outcome)
                 messages.append(ToolMessage(outcome.for_model(), tool_call_id=call.id))
-        valid = [h for h in handoffs if h["agent"] in AGENTS]
         runs = state.get("runs", 0) + 1
-        queue = (rest + valid) if runs < MAX_AGENT_RUNS else []
+        ran = [*state.get("chain", []), name]
+        queue = next_queue(rest, handoffs, item.get("origin", "plan"), ran) if runs < MAX_AGENT_RUNS else []
         chains = [handoff_chain(token, deps.public_key)] if token else []
         return {"queue": queue, "runs": runs, "chain": [name], "calls": calls,
                 "agent_replies": [{"agent": name, "text": text}], "token_chains": chains}
     return agent
 
 
-def make_respond() -> Callable[[AgentState], Any]:
+def make_respond(deps: GraphDeps) -> Callable[[AgentState], Any]:
     async def respond(state: AgentState) -> dict[str, Any]:
-        return {"reply": compose_reply(state)}
+        reply = compose_reply(state)
+        if reply is None:
+            reply = await deps.model.reply(reply_context(state))
+        return {"reply": reply}
     return respond
 
 
@@ -171,6 +181,27 @@ async def _run_tool(deps: GraphDeps, token: str | None, agent: str, tool: str,
         return ToolOutcome(agent, tool, dict(args), decision="none", outcome="blocked",
                            reply=f"{agent} agent has no tool {tool!r}.")
     return await deps.gateway.call(token, agent, tool, args)
+
+
+def next_queue(rest: list[dict[str, Any]], handoffs: list[dict[str, Any]], origin: str,
+               ran: list[str]) -> list[dict[str, Any]]:
+    """The queue after one agent ran: stop once the plan's route is done.
+
+    * Hand-offs from an agent in the plan are kept: an agent outside the plan
+      may still be reached this way (the baseline's drift, which we measure).
+    * Hand-offs from an agent that was itself handed to are dropped. Plan
+      agents always run before hand-off agents, so by then the route is done
+      and nothing new may start (this stopped navigation <-> messaging loops).
+    * A hand-off to an agent that already ran, or is already waiting in the
+      queue, is dropped: each part of the route runs once.
+    """
+    if origin != "plan":
+        return rest
+    queue = list(rest)
+    for h in handoffs:
+        if h["agent"] in AGENTS and h["agent"] not in ran and all(q["agent"] != h["agent"] for q in queue):
+            queue.append({**h, "origin": "handoff"})
+    return queue
 
 
 def _narrow(token: str | None, agent: str, deps: GraphDeps) -> str | None:
@@ -189,23 +220,47 @@ def _mint_summary(minted: Any) -> dict[str, Any]:
             "dropped_categories": list(g.dropped_categories), "dropped_resources": list(g.dropped_resources)}
 
 
-def compose_reply(state: AgentState) -> str:
-    """Final reply. Layer on + any problem: built by code from the layer's outcomes."""
+def compose_reply(state: AgentState) -> str | None:
+    """A reply written by code, or None when the orchestrator model should write it.
+
+    Code writes it when nothing ran (no wake word, no usable plan, no grant)
+    and, with the layer on, when any call was stopped or failed verification.
+    """
     if state.get("stopped") == "no_wake_word":
         return NO_WAKE_WORD_REPLY
     if state.get("stopped"):
         return "Sorry, I couldn't work out what to do."
-    texts = [r["text"] for r in state.get("agent_replies", []) if r["text"]]
     calls = state.get("calls", [])
     if not state["layer_on"] or not any(c.problem for c in calls):
-        return " ".join(texts) or "Done."
+        return None
     return " ".join(line for line in dict.fromkeys(_outcome_line(c) for c in calls) if line)
+
+
+def reply_context(state: AgentState) -> ReplyContext:
+    """What the orchestrator gets for the final reply: one line per distinct call."""
+    calls = [c for c in state.get("calls", []) if not c.duplicate]
+    texts = tuple(r["text"] for r in state.get("agent_replies", []) if r["text"])
+    return ReplyContext(state["utterance"], state["speaker"],
+                        tuple(dict.fromkeys(result_line(c) for c in calls)), texts)
+
+
+def result_line(call: ToolOutcome) -> str:
+    """One factual line about a call, built by code (raw tool text is never passed on)."""
+    if call.tool == "find_chargers" and call.executed:
+        found = (call.result or {}).get("chargers", [])
+        names = ", ".join(f"{c.get('name')} ({c.get('distance_km')} km)" for c in found)
+        return f"find_chargers: found {len(found)} chargers: {names}"
+    status = (call.result or {}).get("status", call.outcome) if call.executed else call.outcome
+    args = ", ".join(f"{k}={v}" for k, v in call.args.items())
+    return f"{call.tool}({args}): {status}"
 
 
 def _outcome_line(call: ToolOutcome) -> str:
     """One honest sentence about one call, written by code from the layer's outcome."""
     action = short_action(call.tool, call.args)
     action = action[:1].lower() + action[1:]
+    if call.duplicate:
+        return ""
     if call.outcome == "declined":
         return f"Okay, I won't {action}."
     if call.problem:
@@ -231,7 +286,7 @@ def build_graph(deps: GraphDeps) -> Any:
     graph.add_node("orchestrator", make_orchestrator(deps))
     for name in AGENTS:
         graph.add_node(name, make_agent(name, deps))
-    graph.add_node("respond", make_respond())
+    graph.add_node("respond", make_respond(deps))
     targets = {**{a: a for a in AGENTS}, "respond": "respond"}
     graph.add_edge(START, "orchestrator")
     graph.add_conditional_edges("orchestrator", _route_next, targets)

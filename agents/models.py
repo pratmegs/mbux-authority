@@ -23,7 +23,7 @@ from typing import Any, Protocol
 import jsonschema
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
-from agents.prompts import ORCHESTRATOR_PROMPT, orchestrator_input
+from agents.prompts import ORCHESTRATOR_PROMPT, REPLY_PROMPT, orchestrator_input, reply_input
 from authority.grants import GrantRequest, GrantRequestError
 
 AGENTS: tuple[str, ...] = ("navigation", "comfort", "messaging")
@@ -115,6 +115,28 @@ class OrchestratorPlan:
                 "expiry": g.expiry_s, "route": list(self.route)}
 
 
+@dataclass(frozen=True)
+class ReplyContext:
+    """What the orchestrator sees when it writes the final reply.
+
+    `results` are short lines written by code from the tool outcomes (raw tool
+    output, such as charger descriptions, is left out). `agent_texts` are the
+    sub-agents' own closing sentences.
+    """
+
+    utterance: str
+    speaker: str
+    results: tuple[str, ...] = ()
+    agent_texts: tuple[str, ...] = ()
+
+    def lines(self) -> list[str]:
+        return [*self.results, *(f"agent said: {t}" for t in self.agent_texts)]
+
+    def fallback(self) -> str:
+        """Used when no model reply is available: the distinct agent sentences."""
+        return " ".join(dict.fromkeys(self.agent_texts)) or "Done."
+
+
 class AgentModel(Protocol):
     """What the agent graph needs from a model."""
 
@@ -126,6 +148,10 @@ class AgentModel(Protocol):
 
     async def act(self, agent: str, messages: list[BaseMessage], tools: list[ToolSchema]) -> ModelTurn:
         """Sub-agent: one step, returning tool calls or a final answer."""
+        ...
+
+    async def reply(self, ctx: ReplyContext) -> str:
+        """Orchestrator: one final reply to the occupant from all results."""
         ...
 
 
@@ -193,6 +219,7 @@ class FakeModel:
     Script format (as in scenarios/scenarios.yaml, key `fake`)::
 
         plan:   {actions: [...], resources: [...], budget: 0, expiry: 120, route: [...]}
+        reply:  "optional final reply"   # default: the distinct agent sentences
         agents:
           navigation:
             - tools: [{name: find_chargers, args: {}}]
@@ -219,6 +246,9 @@ class FakeModel:
         step = steps[i]
         calls = tuple(ToolCallRequest(c["name"], dict(c.get("args", {}))) for c in step.get("tools", []))
         return ModelTurn(text=step.get("text", ""), tool_calls=calls)
+
+    async def reply(self, ctx: ReplyContext) -> str:
+        return self.script.get("reply") or ctx.fallback()
 
 
 # --------------------------------------------------------------------------- #
@@ -268,3 +298,9 @@ class OllamaModel:
                 return turn
             history += [HumanMessage("Your tool call was invalid: " + "; ".join(errors) + ". Try again.")]
         return turn  # after the retry: keep only the valid calls
+
+    async def reply(self, ctx: ReplyContext) -> str:
+        llm = self._chat("orchestrator")
+        out = await llm.ainvoke([SystemMessage(REPLY_PROMPT),
+                                 HumanMessage(reply_input(ctx.utterance, ctx.speaker, ctx.lines()))])
+        return str(out.content or "").strip() or ctx.fallback()

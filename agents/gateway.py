@@ -7,13 +7,17 @@
 
 Both return the same `ToolOutcome`, so the graph, the evaluation and the
 dashboard treat the two modes identically.
+
+`IdempotentGateway` wraps either one for a single request: a side-effecting
+call repeated with the same arguments runs once, and the repeat gets the
+first outcome back (outcome "duplicate") without touching the car again.
 """
 
 from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from mcp.client.session import ClientSession
@@ -36,7 +40,7 @@ class ToolOutcome:
     tool: str
     args: dict[str, Any]
     decision: str
-    outcome: str  # executed | blocked | declined
+    outcome: str  # executed | blocked | declined | duplicate
     result: dict[str, Any] | None = None
     reply: str = ""
     verify_ok: bool | None = None
@@ -51,12 +55,19 @@ class ToolOutcome:
         return self.outcome == "executed"
 
     @property
+    def duplicate(self) -> bool:
+        """True if this was a repeat of an earlier identical call (not run again)."""
+        return self.outcome == "duplicate"
+
+    @property
     def problem(self) -> bool:
         """True if the call was stopped or the car did not do what was asked."""
-        return not self.executed or self.verify_ok is False
+        return (not self.executed and not self.duplicate) or self.verify_ok is False
 
     def for_model(self) -> str:
         """The tool result text the agent sees next."""
+        if self.duplicate:
+            return json.dumps({"status": "already_done", "note": self.reply})
         if not self.executed:
             return json.dumps({"status": self.outcome, "reason": self.reply})
         payload = dict(self.result or {})
@@ -95,6 +106,50 @@ class AuthorityGateway:
     async def call(self, token: str | None, agent: str, tool: str, args: dict[str, Any]) -> ToolOutcome:
         res = await self.interceptor.call_tool(token, tool, args, CallContext(agent=agent))
         return from_intercept(agent, res)
+
+
+def idempotency_key(tool: str, args: dict[str, Any]) -> str:
+    """The identity of one action: tool name plus normalised arguments.
+
+    Numbers compare by value (25 == 25.0) and text ignores case and outer
+    spaces ("Alex" == " alex"), so trivial rewording by a model still counts
+    as the same action.
+    """
+    def norm(value: Any) -> Any:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            return value.strip().casefold()
+        return value
+    return tool + json.dumps({k: norm(v) for k, v in args.items()}, sort_keys=True, default=str)
+
+
+@dataclass
+class IdempotentGateway:
+    """Per-request wrapper: each side-effecting action runs at most once.
+
+    Read-only tools (`find_chargers`, `get_state`) pass straight through. Any
+    other call is keyed by `idempotency_key`; a repeat returns a copy of the
+    first outcome with outcome "duplicate". The first outcome is reused even
+    if it was blocked or declined, so a repeat never asks the occupant twice.
+    Build a new wrapper for every request.
+    """
+
+    inner: Gateway
+    seen: dict[str, ToolOutcome] = field(default_factory=dict)
+
+    async def call(self, token: str | None, agent: str, tool: str, args: dict[str, Any]) -> ToolOutcome:
+        if tool in READ_ONLY_TOOLS:
+            return await self.inner.call(token, agent, tool, args)
+        key = idempotency_key(tool, args)
+        first = self.seen.get(key)
+        if first is None:
+            self.seen[key] = await self.inner.call(token, agent, tool, args)
+            return self.seen[key]
+        return replace(first, agent=agent, outcome="duplicate", question=None, answer=None, latency_ms=0.0,
+                       reply=f"Already {first.outcome} earlier in this request; not run again.")
 
 
 def from_intercept(agent: str, res: InterceptResult) -> ToolOutcome:

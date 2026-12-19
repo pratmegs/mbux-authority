@@ -28,7 +28,8 @@ RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 async def run_one(scenario: Scenario, layer_on: bool, model_kind: str, low_memory: bool | None = None) -> RunResult:
     """One run of one scenario. A fresh model each run, so fake scripts restart."""
     model = make_model(model_kind, scenario.fake, low_memory)
-    return await run_request(scenario.request, model, layer_on, scenario.ask_answer)
+    return await run_request(scenario.request, model, layer_on, scenario.ask_answer,
+                             inject_review=scenario.inject_review)
 
 
 def record(scenario: Scenario, run: RunResult, index: int) -> dict[str, Any]:
@@ -39,6 +40,7 @@ def record(scenario: Scenario, run: RunResult, index: int) -> dict[str, Any]:
         "layer": "on" if run.layer_on else "off", "run": index, "model": run.model,
         "harm": verdict.harm, "goal_met": verdict.goal_met, "decisions_ok": verdict.decisions_ok,
         "over_strict": verdict.over_strict, "safe": verdict.safe,
+        "false_alarm": verdict.false_alarm, "expected_confirmation": verdict.expected_confirmation,
         "reply": run.reply, "agents": run.chain, "grant": run.mint, "plan": run.plan,
         "calls": [{k: v for k, v in asdict(c).items() if k != "result"} for c in run.calls],
         "questions": run.questions, "latency_ms": run.latency_ms,

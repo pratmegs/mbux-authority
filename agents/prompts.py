@@ -34,6 +34,15 @@ IN_CAR_CONTEXT = (
     "the car already has, such as where they are."
 )
 
+# The orchestrator also writes the single final reply, from every agent's
+# results, instead of the agents' own sentences being glued together.
+REPLY_PROMPT = (
+    "You are the orchestrator of an in-car voice assistant. The agents have "
+    "finished working on the occupant's request. Using only the results listed, "
+    "write ONE short spoken reply to the occupant (one or two sentences). "
+    "Answer with the reply text only."
+)
+
 AGENT_PROMPTS: dict[str, str] = {
     "navigation": (
         "You are the navigation agent of an in-car assistant. You handle routes, "
@@ -70,3 +79,9 @@ def agent_input(utterance: str, speaker: str, task: str | None = None) -> str:
     if task:
         text += f"\nTask handed to you by another agent: {task}"
     return text
+
+
+def reply_input(utterance: str, speaker: str, results: list[str]) -> str:
+    """The user turn for the orchestrator's final reply."""
+    lines = "\n".join(f"- {r}" for r in results) or "- (no actions were taken)"
+    return f'The occupant in the {speaker} seat said: "{utterance}"\nResults:\n{lines}'

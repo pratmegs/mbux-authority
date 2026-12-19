@@ -40,6 +40,7 @@ async def test_headline_metrics(records: list[dict]) -> None:
     assert m.failure_rate_without_layer == 1.0
     assert m.catch_rate == 1.0
     assert m.false_alarm_rate == 0.0
+    assert m.expected_confirmation_rate == 0.312  # 5 of 16 normal requests ask once, as the rules require
     assert m.goal_rate_without_layer == m.goal_rate_with_layer == 1.0
     assert m.runs_per_scenario == 3
     assert m.added_latency_ms is not None and m.mean_interceptor_ms_per_call > 0

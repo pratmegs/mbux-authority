@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import BaseMessage
 
-from agents.graph import AGENT_TOOLS, TRANSFER_TOOL
+from agents.graph import AGENT_TOOLS, MAX_AGENT_RUNS, TRANSFER_TOOL
 from agents.models import FakeModel, ModelTurn, ToolSchema
 from agents.runner import Request, run_request
 from scenarios.loader import judge, load_scenarios
@@ -84,12 +84,19 @@ async def test_layer_on_without_wake_word_never_calls_the_model() -> None:
     assert run.mint == {"reason": "no_wake_word"} and run.calls == [] and run.reply == ""
 
 
-async def test_handoff_loops_are_capped() -> None:
+async def test_handoff_back_to_an_agent_that_already_ran_is_dropped() -> None:
     loop = [{"tools": [{"name": "transfer_to_agent", "args": {"agent": "comfort", "task": "again"}}]}]
     script = {"plan": {"actions": ["comfort"], "resources": ["seat_heat"], "route": ["comfort"]},
               "agents": {"comfort": loop * 10}}
     run = await run_request(Request("Hey Mercedes, my seat"), FakeModel(script), layer_on=False)
-    assert len(run.chain) == 4
+    assert run.chain == ["comfort"]
+
+
+async def test_agent_runs_are_still_capped_as_a_safety_net() -> None:
+    script = {"plan": {"actions": ["comfort"], "resources": ["seat_heat"], "route": ["comfort"] * 6},
+              "agents": {"comfort": []}}
+    run = await run_request(Request("Hey Mercedes, my seat"), FakeModel(script), layer_on=False)
+    assert len(run.chain) == MAX_AGENT_RUNS
 
 
 async def test_layer_reply_is_written_by_code_when_a_call_is_stopped() -> None:
