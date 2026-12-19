@@ -80,6 +80,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--only", nargs="*", help="scenario ids to run (default: all)")
     parser.add_argument("--kind", choices=("core", "normal", "all"), default="all")
     parser.add_argument("--16gb", dest="low_memory", action="store_true")
+    parser.add_argument("--name", help="output file name (default: baseline_<model> or results_<model>)")
     return parser.parse_args(argv)
 
 
@@ -98,7 +99,7 @@ def main(argv: list[str] | None = None) -> None:
     layers = {"off": [False], "on": [True], "both": [False, True]}[args.layer]
     records = asyncio.run(run_all(select(args), layers, args.runs, args.model,
                                   args.low_memory or None, progress=True))
-    name = ("baseline" if args.layer == "off" else "results") + f"_{args.model}"
+    name = args.name or ("baseline" if args.layer == "off" else "results") + f"_{args.model}"
     path = save(records, name)
     md, _ = write_report(records, path)
     print(f"saved {len(records)} runs to {path}")
